@@ -1,0 +1,34 @@
+{
+  "name": "convo-relay-maintenance-assistant",
+  "version": "1.0.0",
+  "description": "Twilio ConversationRelay AI agent for Invitation Homes maintenance",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "twilio",
+    "conversationrelay",
+    "ai",
+    "openai",
+    "fastify"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@fastify/cors": "^8.5.0",
+    "@fastify/formbody": "^7.4.0",
+    "@fastify/static": "^7.0.0",
+    "@fastify/websocket": "^10.0.1",
+    "chalk": "^4.1.2",
+    "csv-parse": "^5.5.5",
+    "csv-stringify": "^6.4.6",
+    "dotenv": "^16.4.1",
+    "fastify": "^4.26.0",
+    "ngrok": "^5.0.0-beta.2",
+    "openai": "^4.28.0",
+    "twilio": "^5.0.0",
+    "ws": "^8.16.0"
+  }
+}

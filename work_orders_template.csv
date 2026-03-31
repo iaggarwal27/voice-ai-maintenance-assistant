@@ -1,0 +1,2 @@
+work_order_id,phone_number,customer_name,gender,property_address,issue_summary,trade,status,emergency,created_at,last_agent_sid,known_agent,submitted_at,dispatched_at,dispatched_sms_sent,completed_at,resolution_notes,technician_name
+WO-XXX,+1XXXXXXXXXX,Customer Name,male,123 Street Address,Description of issue,Plumbing,Submitted,false,2026-03-23T12:00:00Z,,,2026-03-23T12:00:00Z,,,,,

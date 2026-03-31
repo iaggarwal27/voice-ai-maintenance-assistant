@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Maintenance Call Dashboard</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #0d1117;
+      color: #f0f0f0;
+      overflow: hidden;
+    }
+
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      height: 100vh;
+      gap: 1rem;
+      padding: 1rem;
+    }
+
+    .quadrant {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 1rem;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .quadrant h2 {
+      font-size: 1.1rem;
+      margin-bottom: 1rem;
+      color: #58a6ff;
+      border-bottom: 1px solid #30363d;
+      padding-bottom: 0.5rem;
+    }
+
+    /* Split top-right into two columns only when handoff section is visible */
+    #intake-form {
+      display: flex;
+      flex-direction: column;
+    }
+
+    #intake-form.split-view {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 1.5rem;
+    }
+
+    #intake-form.split-view > h2 {
+      grid-column: 1 / -1;
+    }
+
+    /* Ensure progress bar is always visible and properly styled */
+    .progress-bar {
+      display: block !important;
+      margin-top: 0.75rem;
+    }
+
+    /* Both scenario: side-by-side layout */
+    #intake-section[data-both-scenario="true"] {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    #intake-section[data-both-scenario="true"] > .existing-order-section {
+      grid-column: 1;
+    }
+
+    #intake-section[data-both-scenario="true"] > .new-issue-section {
+      grid-column: 2;
+    }
+
+    .form-section {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow-y: auto;
+    }
+
+    .form-section h3 {
+      font-size: 0.8rem;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 0.5rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 1px solid #30363d;
+    }
+
+    /* Transcript Styles */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .message {
+      padding: 0.5rem;
+      border-radius: 4px;
+      border-left: 3px solid;
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+
+    .message.user {
+      background: #0d3a1d;
+      border-left-color: #238636;
+    }
+
+    .message.llm {
+      background: #1a2a3a;
+      border-left-color: #58a6ff;
+    }
+
+    .message.tts {
+      background: #2a1a2a;
+      border-left-color: #bc8cff;
+    }
+
+    .message.system {
+      background: #2a2a1a;
+      border-left-color: #f0883e;
+    }
+
+    .message .label {
+      font-weight: bold;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      margin-right: 0.5rem;
+    }
+
+    .message.user .label { color: #3fb950; }
+    .message.llm .label { color: #58a6ff; }
+    .message.tts .label { color: #bc8cff; }
+    .message.system .label { color: #f0883e; }
+
+    .message .time {
+      font-size: 0.7rem;
+      color: #8b949e;
+      float: right;
+    }
+
+    /* Intake Form Styles */
+    .form-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      overflow-y: auto;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .form-group label {
+      font-size: 0.65rem;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .form-field {
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      padding: 0.4rem;
+      color: #6e7681;
+      font-size: 0.8rem;
+      transition: all 0.3s ease;
+    }
+
+    .form-field.filled {
+      color: #f0f0f0;
+      border-color: #238636;
+      background: #0d3a1d;
+    }
+
+    .form-field.emergency {
+      border-color: #da3633;
+      background: #3a1d1d;
+      color: #ff6b6b;
+      font-weight: bold;
+    }
+
+    .form-field-large {
+      min-height: 45px;
+    }
+
+    .form-field.status-submitted {
+      color: #f0883e;
+    }
+
+    .form-field.status-dispatched {
+      color: #58a6ff;
+    }
+
+    .form-field.status-completed {
+      color: #3fb950;
+    }
+
+    .progress-bar {
+      margin-top: 0.6rem;
+      position: relative;
+      height: 20px;
+      background: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      background: linear-gradient(90deg, #238636, #2ea043);
+      transition: width 0.5s ease;
+    }
+
+    .progress-text {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 0.65rem;
+      font-weight: bold;
+      color: #fff;
+      text-shadow: 0 0 3px rgba(0,0,0,0.8);
+      z-index: 1;
+    }
+
+    /* Read-Only View for Existing Orders */
+    .form-section.read-only {
+      background: #161b22;
+      border: 2px solid #f0883e;
+      border-radius: 6px;
+    }
+
+    .form-section.read-only h3 {
+      color: #f0883e;
+      font-size: 0.8rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid #f0883e;
+      margin-bottom: 0.75rem;
+    }
+
+    .form-section.read-only .form-field {
+      background: #0d1117;
+      border-color: #f0883e;
+      cursor: not-allowed;
+    }
+
+    .form-section.read-only .form-field.filled {
+      background: #2a1f0d;
+      border-color: #f0883e;
+      color: #f0883e;
+    }
+
+    /* Handoff Data Panel Styles */
+    .handoff-container {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      height: 100%;
+      overflow-y: auto;
+    }
+
+    .handoff-timestamp {
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #58a6ff;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid #30363d;
+    }
+
+    .handoff-fields {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    /* Latency Styles */
+    #latency {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .latency-placeholder {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #6e7681;
+      font-style: italic;
+    }
+
+    .summary-stats {
+      margin-bottom: 1rem;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.4rem 0;
+      border-bottom: 1px solid #21262d;
+    }
+
+    .stat-label {
+      color: #8b949e;
+      font-size: 0.85rem;
+    }
+
+    .stat-value {
+      color: #f0f0f0;
+      font-weight: bold;
+      font-size: 0.85rem;
+    }
+
+    .chart-title {
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.9rem;
+      color: #8b949e;
+    }
+
+    canvas {
+      background: #0d1117;
+      border-radius: 4px;
+      border: 1px solid #30363d;
+    }
+
+    /* CI Insights Placeholder */
+    .placeholder {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: #6e7681;
+    }
+
+    .placeholder p {
+      margin: 0.5rem 0;
+    }
+
+    /* Conversational Intelligence Styles - Dark Mode */
+    #intelligence-container {
+      background: #161b22;
+      padding: 12px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    .status-waiting {
+      text-align: center;
+      padding: 30px;
+      color: #8b949e;
+      font-size: 14px;
+    }
+
+    .status-analyzing {
+      text-align: center;
+      padding: 30px;
+      color: #58a6ff;
+      font-size: 14px;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .metric-card {
+      background: #0d1117;
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+      border-left: 3px solid #58a6ff;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .metric-value {
+      font-size: 15px;
+      font-weight: 600;
+      color: #c9d1d9;
+    }
+
+    #sentiment-display {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tag {
+      display: inline-block;
+      background: rgba(88, 166, 255, 0.15);
+      color: #58a6ff;
+      padding: 3px 8px;
+      border-radius: 10px;
+      font-size: 12px;
+      margin-right: 4px;
+      margin-bottom: 4px;
+    }
+
+    .scorecard-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .scorecard-item {
+      background: #21262d;
+      padding: 8px;
+      border-radius: 4px;
+      border: 1px solid #30363d;
+    }
+
+    .scorecard-item-label {
+      font-size: 10px;
+      color: #8b949e;
+      text-transform: capitalize;
+    }
+
+    .scorecard-item-value {
+      font-size: 18px;
+      font-weight: bold;
+      color: #58a6ff;
+      margin-top: 2px;
+    }
+
+    .metadata-list {
+      margin-top: 6px;
+    }
+
+    .metadata-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 0;
+      border-bottom: 1px solid #30363d;
+      font-size: 12px;
+    }
+
+    .metadata-item:last-child {
+      border-bottom: none;
+    }
+
+    .metadata-key {
+      color: #8b949e;
+      font-weight: 500;
+    }
+
+    .metadata-value {
+      color: #c9d1d9;
+      font-weight: 600;
+    }
+
+    .summary-text {
+      line-height: 1.5;
+      color: #c9d1d9;
+      font-size: 12px;
+      background: #161b22;
+      padding: 8px;
+      border-radius: 4px;
+      border-left: 2px solid #58a6ff;
+    }
+
+    /* Details/Summary Styling */
+    details summary {
+      list-style: none;
+      transition: background 0.2s;
+    }
+
+    details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details summary:hover {
+      background: #161b22 !important;
+    }
+
+    details[open] summary {
+      margin-bottom: 6px;
+    }
+
+    /* Scrollbar Styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #484f58;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top Left: Live Transcript -->
+    <div class="quadrant" id="transcript">
+      <h2>Live Transcript <span id="ws-status" style="float: right; font-size: 0.8rem; color: #da3633;">⚠️ Disconnected</span></h2>
+      <div class="messages" id="transcript-messages"></div>
+    </div>
+
+    <!-- Top Right: Intake Form & Handoff Data -->
+    <div class="quadrant" id="intake-form">
+      <h2>Maintenance Intake Form</h2>
+
+      <!-- Left Section: Collected Data -->
+      <div class="form-section" id="intake-section">
+        <h3>Collected Data (During Call)</h3>
+        <div class="form-container">
+          <div class="form-group">
+            <label>Customer Name</label>
+            <div class="form-field" id="field-name">[Waiting...]</div>
+          </div>
+          <div class="form-group">
+            <label>Property Address</label>
+            <div class="form-field form-field-large" id="field-address">[Waiting...]</div>
+          </div>
+          <div class="form-group">
+            <label>Intent</label>
+            <div class="form-field" id="field-intent">[Waiting...]</div>
+          </div>
+          <div class="form-group">
+            <label>Trade Category</label>
+            <div class="form-field" id="field-trade">[Waiting...]</div>
+          </div>
+          <div class="form-group">
+            <label>Emergency</label>
+            <div class="form-field" id="field-emergency">[Waiting...]</div>
+          </div>
+          <div class="form-group" id="group-workorder" style="display:none;">
+            <label>Work Order ID</label>
+            <div class="form-field" id="field-workorder"></div>
+          </div>
+          <div class="form-group" id="group-status" style="display:none;">
+            <label>Status</label>
+            <div class="form-field" id="field-status"></div>
+          </div>
+          <div class="form-group">
+            <label>Issue Summary</label>
+            <div class="form-field form-field-large" id="field-summary">[Waiting...]</div>
+          </div>
+
+          <!-- Existing Order Details (shown when intent is "both") -->
+          <div id="existing-order-section" style="display:none; margin-top: 15px; padding-top: 15px; border-top: 2px solid #30363d;">
+            <h4 style="color: #58a6ff; margin: 0 0 10px 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">📋 Existing Dispatched Order</h4>
+            <div class="form-group">
+              <label>Work Order ID</label>
+              <div class="form-field" id="field-existing-workorder"></div>
+            </div>
+            <div class="form-group">
+              <label>Trade</label>
+              <div class="form-field" id="field-existing-trade"></div>
+            </div>
+            <div class="form-group">
+              <label>Status</label>
+              <div class="form-field" id="field-existing-status"></div>
+            </div>
+            <div class="form-group">
+              <label>Issue</label>
+              <div class="form-field form-field-large" id="field-existing-summary"></div>
+            </div>
+          </div>
+
+          <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+            <span class="progress-text" id="progress-text">0% Complete</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Section: Handoff Data -->
+      <div class="form-section" id="handoff-section" style="display: none;">
+        <h3>Handoff Data (Sent to Flex Agent)</h3>
+        <div class="handoff-container">
+          <div class="handoff-timestamp" id="handoff-timestamp">
+            ⏳ Waiting for handoff...
+          </div>
+          <div class="handoff-fields" id="handoff-fields">
+            <!-- Will be populated dynamically via JavaScript -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Left: Latency Metrics -->
+    <div class="quadrant" id="latency">
+      <h2>Latency Metrics</h2>
+      <div class="latency-placeholder">
+        📊 No active call - metrics will appear after call ends
+      </div>
+    </div>
+
+    <!-- Bottom Right: CI Insights -->
+    <div class="quadrant" id="ci-insights">
+      <h2>🧠 Conversational Intelligence</h2>
+
+      <!-- Intelligence Analysis Display -->
+      <div id="intelligence-container">
+        <div id="intelligence-status" class="status-waiting">
+          ⏳ Waiting for call to complete for analysis...
+        </div>
+
+        <div id="intelligence-results" style="display: none;">
+          <h3 style="margin-bottom: 10px; font-size: 14px;">Analysis Results</h3>
+
+          <!-- Two Column Layout -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; align-items: stretch;">
+            <!-- Left Column: AI Scorecard + Justification -->
+            <div style="display: flex; flex-direction: column; gap: 6px; height: 100%;">
+              <div class="metric-card" style="margin-bottom: 0;">
+                <div class="metric-label">📊 AI Scorecard</div>
+                <div id="ai-scorecard" class="scorecard-grid"></div>
+              </div>
+              <div class="metric-card" id="justification-card" style="margin-bottom: 0; display: none; flex: 1;">
+                <div class="metric-label">💡 Justification</div>
+                <div id="justification-text" class="summary-text"></div>
+              </div>
+            </div>
+
+            <!-- Right Column: Call Metadata + Sentiment + PII -->
+            <div style="display: flex; flex-direction: column; gap: 6px; height: 100%;">
+              <div class="metric-card" style="margin-bottom: 0;">
+                <div class="metric-label">📋 Call Metadata</div>
+                <div id="call-metadata" class="metadata-list"></div>
+              </div>
+              <div class="metric-card" style="margin-bottom: 0;">
+                <div class="metric-label">💭 Sentiment</div>
+                <div id="sentiment-display" class="metric-value"></div>
+              </div>
+              <div class="metric-card" id="pii-card" style="margin-bottom: 0; display: none; flex: 1;">
+                <div class="metric-label">🔒 Extracted Information</div>
+                <div id="pii-info" class="metadata-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Full Width: Summary -->
+          <div class="metric-card" id="summary-card" style="display: none;">
+            <div class="metric-label">📝 Conversation Summary</div>
+            <div id="conversation-summary" class="summary-text"></div>
+          </div>
+
+          <!-- Raw JSON Display (Collapsible) -->
+          <details style="margin-top: 6px;">
+            <summary style="cursor: pointer; font-weight: 600; color: #58a6ff; font-size: 11px; padding: 8px; background: #0d1117; border-radius: 6px;">
+              📄 View Raw JSON
+            </summary>
+            <pre id="intelligence-json" style="background: #0d1117; color: #c9d1d9; padding: 10px; border-radius: 6px; overflow-x: auto; max-height: 200px; font-size: 10px; margin-top: 4px; border: 1px solid #30363d;"></pre>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // WebSocket connection (auto-detect ws:// or wss:// based on page protocol)
+    console.log('[DASHBOARD] Attempting to connect to WebSocket...');
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${wsProtocol}//${window.location.host}/dashboard-ws`);
+
+    ws.onopen = () => {
+      console.log('%c[DASHBOARD] ✓ Connected to server', 'color: green; font-weight: bold');
+      const status = document.getElementById('ws-status');
+      if (status) {
+        status.textContent = '✓ Connected';
+        status.style.color = '#3fb950';
+      }
+    };
+
+    ws.onmessage = (event) => {
+      console.log('%c[DASHBOARD] Received message:', 'color: cyan', event.data);
+
+      try {
+        const { event: eventType, data } = JSON.parse(event.data);
+        console.log(`%c[DASHBOARD] Event type: ${eventType}`, 'color: yellow', data);
+
+        switch (eventType) {
+          case 'session-start':
+            console.log('[DASHBOARD] Handling session-start');
+            handleSessionStart(data);
+            break;
+          case 'transcript':
+            console.log('[DASHBOARD] Handling transcript');
+            addTranscriptMessage(data);
+            break;
+          case 'collected-data':
+            console.log('[DASHBOARD] Handling collected-data');
+            updateIntakeForm(data);
+            break;
+          case 'handoff-data':
+            console.log('[DASHBOARD] Handling handoff-data');
+            showHandoffData(data.handoffData, data.timestamp);
+            break;
+          case 'latency-summary':
+            console.log('[DASHBOARD] Handling latency-summary');
+            showLatencySummary(data);
+            break;
+          case 'intelligence-analysis':
+            console.log('[DASHBOARD] Handling intelligence-analysis');
+            showIntelligenceAnalysis(data);
+            break;
+          default:
+            console.warn('[DASHBOARD] Unknown event type:', eventType);
+        }
+      } catch (e) {
+        console.error('[DASHBOARD] Error parsing message:', e);
+      }
+    };
+
+    ws.onerror = (error) => {
+      console.error('%c[DASHBOARD] WebSocket error:', 'color: red; font-weight: bold', error);
+      const status = document.getElementById('ws-status');
+      if (status) {
+        status.textContent = '⚠️ Error';
+        status.style.color = '#da3633';
+      }
+    };
+
+    ws.onclose = () => {
+      console.log('%c[DASHBOARD] Disconnected from server', 'color: orange');
+      const status = document.getElementById('ws-status');
+      if (status) {
+        status.textContent = '⚠️ Disconnected';
+        status.style.color = '#f85149';
+      }
+    };
+
+    // Handle session start - CLEAR EVERYTHING
+    function handleSessionStart(data) {
+      console.log('%c[HANDLER] handleSessionStart called - CLEARING DASHBOARD', 'color: lime', data);
+
+      // Visual flash to indicate refresh
+      document.body.style.transition = 'background-color 0.3s';
+      document.body.style.backgroundColor = '#238636';
+      setTimeout(() => {
+        document.body.style.backgroundColor = '';
+      }, 300);
+
+      // Show "New Call Starting" banner
+      const banner = document.createElement('div');
+      banner.style.cssText = `
+        position: fixed;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: linear-gradient(90deg, #238636, #2ea043);
+        color: white;
+        padding: 12px 24px;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 16px;
+        z-index: 10000;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        animation: slideDown 0.3s ease-out;
+      `;
+      banner.textContent = '📞 New Call Starting - Dashboard Refreshed';
+      document.body.appendChild(banner);
+      setTimeout(() => {
+        banner.style.transition = 'opacity 0.3s';
+        banner.style.opacity = '0';
+        setTimeout(() => banner.remove(), 300);
+      }, 2000);
+
+      // Clear transcript
+      const messagesDiv = document.getElementById('transcript-messages');
+      if (messagesDiv) {
+        messagesDiv.innerHTML = '';
+      }
+
+      // Reset intake form fields
+      document.getElementById('field-name').textContent = '[Waiting...]';
+      document.getElementById('field-name').className = 'form-field';
+
+      document.getElementById('field-address').textContent = '[Waiting...]';
+      document.getElementById('field-address').className = 'form-field form-field-large';
+
+      document.getElementById('field-intent').textContent = '[Waiting...]';
+      document.getElementById('field-intent').className = 'form-field';
+
+      document.getElementById('field-trade').textContent = '[Waiting...]';
+      document.getElementById('field-trade').className = 'form-field';
+
+      document.getElementById('field-emergency').textContent = '[Waiting...]';
+      document.getElementById('field-emergency').className = 'form-field';
+
+      document.getElementById('field-summary').textContent = '[Waiting...]';
+      document.getElementById('field-summary').className = 'form-field form-field-large';
+
+      // Hide work order fields
+      document.getElementById('group-workorder').style.display = 'none';
+      document.getElementById('group-status').style.display = 'none';
+
+      // Reset progress bar and show it
+      const progressBar = document.querySelector('.progress-bar');
+      if (progressBar) {
+        progressBar.style.display = 'block';
+      }
+      const progressFill = document.getElementById('progress-fill');
+      progressFill.style.width = '0%';
+      progressFill.style.background = 'linear-gradient(90deg, #238636, #2ea043)';
+      document.getElementById('progress-text').textContent = '0% Complete';
+
+      // Reset title and remove read-only styling
+      const title = document.querySelector('#intake-form h2');
+      if (title) {
+        title.textContent = 'Maintenance Intake Form';
+        title.style.color = '';
+      }
+
+      const intakeSection = document.getElementById('intake-section');
+      intakeSection.classList.remove('read-only');
+      intakeSection.removeAttribute('data-existing-order');
+      intakeSection.removeAttribute('data-both-scenario');
+
+      // Restore original form HTML if it was replaced (for existing orders or both scenario)
+      if (!document.getElementById('field-name') || intakeSection.innerHTML.includes('Existing Dispatched Order')) {
+        intakeSection.innerHTML = `
+          <h3>Collected Data (During Call)</h3>
+          <div class="form-container">
+            <div class="form-group">
+              <label>Customer Name</label>
+              <div class="form-field" id="field-name">[Waiting...]</div>
+            </div>
+            <div class="form-group">
+              <label>Property Address</label>
+              <div class="form-field form-field-large" id="field-address">[Waiting...]</div>
+            </div>
+            <div class="form-group">
+              <label>Intent</label>
+              <div class="form-field" id="field-intent">[Waiting...]</div>
+            </div>
+            <div class="form-group">
+              <label>Trade Category</label>
+              <div class="form-field" id="field-trade">[Waiting...]</div>
+            </div>
+            <div class="form-group">
+              <label>Emergency</label>
+              <div class="form-field" id="field-emergency">[Waiting...]</div>
+            </div>
+            <div class="form-group" id="group-workorder" style="display:none;">
+              <label>Work Order ID</label>
+              <div class="form-field" id="field-workorder"></div>
+            </div>
+            <div class="form-group" id="group-status" style="display:none;">
+              <label>Status</label>
+              <div class="form-field" id="field-status"></div>
+            </div>
+            <div class="form-group">
+              <label>Issue Summary</label>
+              <div class="form-field form-field-large" id="field-summary">[Waiting...]</div>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+              <span class="progress-text" id="progress-text">0% Complete</span>
+            </div>
+          </div>
+        `;
+      } else {
+        const subtitle = intakeSection.querySelector('h3');
+        if (subtitle) {
+          subtitle.textContent = 'Collected Data (During Call)';
+          subtitle.style.color = '';
+        }
+      }
+
+      // Reset latency section (show "call in progress" during active call)
+      const latencyDiv = document.getElementById('latency');
+      latencyDiv.innerHTML = `
+        <h2>Latency Metrics</h2>
+        <div class="latency-placeholder">
+          ⏳ Call in progress - metrics will appear when call ends
+        </div>
+      `;
+
+      // Hide handoff section for new call
+      const handoffSection = document.getElementById('handoff-section');
+      handoffSection.style.display = 'none';
+
+      document.getElementById('handoff-timestamp').innerHTML = '⏳ Waiting for handoff...';
+      document.getElementById('handoff-fields').innerHTML = '';
+
+      // Remove split-view class to make intake form full width
+      const intakeForm = document.getElementById('intake-form');
+      intakeForm.classList.remove('split-view');
+
+      // Clear any "both scenario" existing order section
+      const existingOrderSection = intakeSection.querySelector('h3[style*="border-bottom"]');
+      if (existingOrderSection) {
+        // Force restore original form structure
+        intakeSection.innerHTML = '';
+      }
+
+      // Reset Intelligence section for new call
+      const intelligenceStatus = document.getElementById('intelligence-status');
+      const intelligenceResults = document.getElementById('intelligence-results');
+      if (intelligenceStatus && intelligenceResults) {
+        intelligenceStatus.style.display = 'block';
+        intelligenceResults.style.display = 'none';
+        // Clear previous data
+        document.getElementById('ai-scorecard').innerHTML = '';
+        document.getElementById('call-metadata').innerHTML = '';
+        document.getElementById('sentiment-display').innerHTML = '';
+        document.getElementById('conversation-summary').textContent = '';
+        document.getElementById('pii-info').innerHTML = '';
+        document.getElementById('justification-text').textContent = '';
+        document.getElementById('intelligence-json').textContent = '';
+        // Hide optional sections
+        document.getElementById('summary-card').style.display = 'none';
+        document.getElementById('pii-card').style.display = 'none';
+        document.getElementById('justification-card').style.display = 'none';
+      }
+    }
+
+    // Add transcript message
+    function addTranscriptMessage(data) {
+      console.log('%c[HANDLER] addTranscriptMessage called', 'color: lime', data);
+      const messagesDiv = document.getElementById('transcript-messages');
+      console.log('[HANDLER] messagesDiv:', messagesDiv);
+
+      // Filter out technical messages - keep transcript clean
+      if (data.type === 'info' || data.type === 'interrupt' || data.type === 'error') {
+        console.log('[HANDLER] Skipping technical message:', data.type);
+        return;
+      }
+
+      const msgEl = document.createElement('div');
+      msgEl.className = `message ${data.type}`;
+
+      const typeLabel = data.type === 'user' ? 'USER' :
+                        data.type === 'llm' ? 'LLM' :
+                        data.type === 'system' ? 'SYSTEM PROMPT' : 'TTS';
+
+      // Don't show relayType badges - keep transcript clean
+      let relayTypeBadge = '';
+
+      msgEl.innerHTML = `
+        <span class="label">${typeLabel}${relayTypeBadge}</span>
+        <span class="text">${data.text}</span>
+        <span class="time">${new Date(data.timestamp).toLocaleTimeString()}</span>
+      `;
+
+      messagesDiv.appendChild(msgEl);
+      console.log('[HANDLER] Message added to DOM');
+      messagesDiv.scrollTop = messagesDiv.scrollHeight; // Auto-scroll
+    }
+
+    // Update intake form
+    function updateIntakeForm(data) {
+      console.log('%c[HANDLER] updateIntakeForm called', 'color: lime', data);
+
+      const intakeSection = document.getElementById('intake-section');
+
+      // Check if this is BOTH existing check + new issue
+      const isBothScenario = data.intent === 'both' && data.work_order_id;
+
+      // Check if this is an existing order with work order ID
+      const isExistingOrder = data.intent === 'existing' && data.work_order_id;
+      const wasExistingOrder = intakeSection.getAttribute('data-existing-order') === 'true';
+
+      // BOTH scenario: Show existing order details + intake form for new issue
+      if (isBothScenario) {
+        if (!intakeSection.getAttribute('data-both-scenario')) {
+          switchToBothScenario(data);
+        }
+        updateNewIssueForm(data);
+        return;
+      }
+
+      // If intent changed from existing to new, restore intake form
+      if (wasExistingOrder && data.intent === 'new' && !data.work_order_id) {
+        console.log('%c[HANDLER] Intent changed to NEW - restoring intake form', 'color: orange');
+        restoreIntakeForm(data);
+        return;
+      }
+
+      if (isExistingOrder) {
+        // Switch to read-only view if not already switched
+        if (!wasExistingOrder) {
+          switchToExistingOrderView();
+        }
+
+        // Populate with existing order data
+        populateExistingOrderData(data);
+        return; // Don't update form fields, we're showing custom layout
+      }
+
+      // For NEW orders, update form fields normally
+      console.log('[NEW ORDER] Updating form fields and progress', data);
+
+      // Ensure progress bar is visible
+      const progressBar = document.querySelector('.progress-bar');
+      if (progressBar) {
+        progressBar.style.display = 'block';
+        console.log('[NEW ORDER] Progress bar set to visible');
+      }
+
+      // Update customer name field
+      if (data.customer_name) {
+        const nameField = document.getElementById('field-name');
+        if (nameField) {
+          nameField.textContent = `✓ ${data.customer_name}`;
+          nameField.classList.add('filled');
+        }
+      }
+
+      // Update property address field
+      if (data.property_address) {
+        const addressField = document.getElementById('field-address');
+        if (addressField) {
+          addressField.textContent = `✓ ${data.property_address}`;
+          addressField.classList.add('filled');
+        }
+      }
+
+      // Update intent field
+      if (data.intent) {
+        const intentField = document.getElementById('field-intent');
+        if (intentField) {
+          intentField.textContent = data.intent === 'new' ? '✓ NEW ISSUE' : '✓ EXISTING ORDER';
+          intentField.classList.add('filled');
+        }
+      }
+
+      // Update trade field
+      if (data.trade) {
+        const tradeField = document.getElementById('field-trade');
+        if (tradeField) {
+          tradeField.textContent = `✓ ${data.trade}`;
+          tradeField.classList.add('filled');
+        }
+      }
+
+      // Update emergency field
+      if (data.is_emergency !== undefined && data.is_emergency !== null) {
+        const emergencyField = document.getElementById('field-emergency');
+        if (emergencyField) {
+          emergencyField.textContent = data.is_emergency ? '⚠️ YES' : '✓ No';
+          emergencyField.classList.add('filled');
+          if (data.is_emergency) {
+            emergencyField.classList.add('emergency');
+          }
+        }
+      }
+
+      // Update work order fields (only for existing orders)
+      if (data.work_order_id) {
+        const groupWO = document.getElementById('group-workorder');
+        const groupStatus = document.getElementById('group-status');
+        if (groupWO) groupWO.style.display = 'block';
+        if (groupStatus) groupStatus.style.display = 'block';
+
+        const woField = document.getElementById('field-workorder');
+        if (woField) {
+          woField.textContent = `✓ ${data.work_order_id}`;
+          woField.classList.add('filled');
+        }
+
+        const statusField = document.getElementById('field-status');
+        if (statusField) {
+          statusField.textContent = `✓ ${data.status}`;
+          statusField.classList.add('filled', `status-${data.status?.toLowerCase()}`);
+        }
+      }
+
+      // Update summary field
+      if (data.summary) {
+        const summaryField = document.getElementById('field-summary');
+        if (summaryField) {
+          summaryField.textContent = data.summary;
+          summaryField.classList.add('filled');
+        }
+      }
+
+      // Calculate and update progress
+      updateProgress(data);
+    }
+
+    // Switch to read-only view for existing orders
+    function switchToExistingOrderView() {
+      const intakeSection = document.getElementById('intake-section');
+
+      // Completely replace the intake form with simple read-only display
+      intakeSection.innerHTML = `
+        <h3 style="color: #f0883e; font-size: 1rem; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid #f0883e;">
+          📋 Existing Work Order Details
+        </h3>
+        <div id="readonly-content" style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <!-- Will be populated with data -->
+        </div>
+      `;
+
+      // Mark as switched
+      intakeSection.setAttribute('data-existing-order', 'true');
+    }
+
+    // Populate read-only data for existing orders
+    function populateExistingOrderData(data) {
+      const contentDiv = document.getElementById('readonly-content');
+      if (!contentDiv) return;
+
+      const fields = [
+        { label: 'Customer Name', value: data.customer_name },
+        { label: 'Phone Number', value: data.phone_number },
+        { label: 'Work Order ID', value: data.work_order_id },
+        { label: 'Status', value: data.status },
+        { label: 'Trade Category', value: data.trade },
+        { label: 'Issue Summary', value: data.summary },
+        { label: 'Property Address', value: data.property_address }
+      ];
+
+      let html = '';
+      fields.forEach(field => {
+        if (field.value) {
+          html += `
+            <div style="display: flex; padding: 0.5rem; background: #0d1117; border-left: 3px solid #f0883e; border-radius: 4px;">
+              <span style="color: #8b949e; min-width: 140px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px;">${field.label}:</span>
+              <span style="color: #f0f0f0; font-size: 0.85rem;">${field.value}</span>
+            </div>
+          `;
+        }
+      });
+
+      contentDiv.innerHTML = html;
+    }
+
+    // Handle "both" scenario: existing order check + new issue
+    function switchToBothScenario(data) {
+      const intakeSection = document.getElementById('intake-section');
+
+      // Show both existing order summary and new issue form side-by-side
+      intakeSection.innerHTML = `
+        <div class="existing-order-section">
+          <h3 style="color: #f0883e; font-size: 0.95rem; margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 2px solid #f0883e; font-weight: 600;">
+            📋 Existing Order
+          </h3>
+          <div style="display: flex; flex-direction: column; gap: 0.6rem; padding: 0.85rem; background: #161b22; border-left: 3px solid #f0883e; border-radius: 4px;">
+            <div style="display: flex; justify-content: space-between;">
+              <span style="color: #8b949e; font-size: 0.72rem; text-transform: uppercase; font-weight: 500;">Work Order ID:</span>
+              <span style="color: #f0883e; font-weight: 600; font-size: 0.85rem;">${data.work_order_id || 'N/A'}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span style="color: #8b949e; font-size: 0.72rem; text-transform: uppercase; font-weight: 500;">Trade:</span>
+              <span style="color: #c9d1d9; font-size: 0.85rem; font-weight: 500;">${data.existing_trade || 'N/A'}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span style="color: #8b949e; font-size: 0.72rem; text-transform: uppercase; font-weight: 500;">Status:</span>
+              <span style="color: #3fb950; font-size: 0.85rem; font-weight: 600;">${data.existing_status || data.status || 'N/A'}</span>
+            </div>
+            <div style="padding-top: 0.6rem; border-top: 1px solid #30363d;">
+              <span style="color: #8b949e; font-size: 0.72rem; text-transform: uppercase; display: block; margin-bottom: 0.35rem; font-weight: 500;">Issue:</span>
+              <span style="color: #c9d1d9; font-size: 0.8rem; line-height: 1.4;">${data.existing_summary || 'N/A'}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="new-issue-section">
+          <h3 style="font-size: 0.95rem; margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 2px solid #58a6ff; color: #58a6ff; font-weight: 600;">✨ New Issue</h3>
+          <div class="form-container" id="new-issue-form">
+            <div class="form-group">
+              <label>Trade Category</label>
+              <div class="form-field" id="field-trade">[Waiting...]</div>
+            </div>
+            <div class="form-group">
+              <label>Emergency</label>
+              <div class="form-field" id="field-emergency">[Waiting...]</div>
+            </div>
+            <div class="form-group">
+              <label>Issue Summary</label>
+              <div class="form-field form-field-large" id="field-summary">[Waiting...]</div>
+            </div>
+            <div class="progress-bar" style="display: block !important; margin-top: 0.75rem;">
+              <div class="progress-fill" id="new-progress-fill" style="width: 0%"></div>
+              <span class="progress-text" id="new-progress-text">0% Complete</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Mark as both scenario
+      intakeSection.setAttribute('data-both-scenario', 'true');
+
+      // Update title
+      const title = document.querySelector('#intake-form h2');
+      if (title) {
+        title.textContent = '🔄 Existing Order + New Issue';
+        title.style.color = '#f0883e';
+      }
+    }
+
+    // Update just the new issue fields (for "both" scenario)
+    function updateNewIssueForm(data) {
+      // Update customer name (pre-filled)
+      if (data.customer_name) {
+        const nameField = document.getElementById('field-name');
+        if (nameField) {
+          nameField.textContent = `✓ ${data.customer_name}`;
+          nameField.classList.add('filled');
+        }
+      }
+
+      // Update property address for the NEW issue
+      if (data.property_address) {
+        const addressField = document.getElementById('field-address');
+        if (addressField) {
+          addressField.textContent = `✓ ${data.property_address}`;
+          addressField.classList.add('filled');
+        }
+      }
+
+      // Update trade for NEW issue
+      if (data.trade) {
+        const tradeField = document.getElementById('field-trade');
+        if (tradeField) {
+          tradeField.textContent = `✓ ${data.trade}`;
+          tradeField.classList.add('filled');
+        }
+      }
+
+      // Update emergency status for NEW issue
+      if (data.is_emergency !== undefined && data.is_emergency !== null) {
+        const emergencyField = document.getElementById('field-emergency');
+        if (emergencyField) {
+          emergencyField.textContent = data.is_emergency ? '⚠️ YES' : '✓ No';
+          emergencyField.classList.add('filled');
+          if (data.is_emergency) {
+            emergencyField.classList.add('emergency');
+          }
+        }
+      }
+
+      // Update summary for NEW issue
+      if (data.summary) {
+        const summaryField = document.getElementById('field-summary');
+        if (summaryField) {
+          summaryField.textContent = data.summary;
+          summaryField.classList.add('filled');
+        }
+      }
+
+      // Update progress for "both" scenario (use unique IDs)
+      const fields = ['customer_name', 'property_address', 'trade', 'is_emergency', 'summary'];
+      let filledCount = 0;
+      fields.forEach(field => {
+        if (field === 'is_emergency') {
+          if (data[field] !== undefined && data[field] !== null) filledCount++;
+        } else {
+          if (data[field] !== undefined && data[field] !== null && data[field] !== '') filledCount++;
+        }
+      });
+      const percentage = Math.round((filledCount / fields.length) * 100);
+      const progressFill = document.getElementById('new-progress-fill');
+      const progressText = document.getElementById('new-progress-text');
+      if (progressFill && progressText) {
+        progressFill.style.width = `${percentage}%`;
+        progressText.textContent = `${percentage}% Complete`;
+        console.log(`[PROGRESS BOTH] Updated: ${percentage}% (${filledCount}/${fields.length} fields)`);
+      } else {
+        console.warn('[PROGRESS BOTH] Progress bar elements not found:', {
+          progressFill: !!progressFill,
+          progressText: !!progressText
+        });
+      }
+    }
+
+    // Restore intake form when intent changes from existing to new
+    function restoreIntakeForm(data) {
+      const intakeSection = document.getElementById('intake-section');
+
+      // Restore the form HTML
+      intakeSection.innerHTML = `
+        <h3>Collected Data (During Call)</h3>
+        <div class="form-container">
+          <div class="form-group">
+            <label>Customer Name</label>
+            <div class="form-field" id="field-name">[Waiting...]</div>
+          </div>
+          <div class="form-group">
+            <label>Property Address</label>
+            <div class="form-field form-field-large" id="field-address">[Waiting...]</div>
+          </div>
+          <div class="form-group">
+            <label>Intent</label>
+            <div class="form-field" id="field-intent">[Waiting...]</div>
+          </div>
+          <div class="form-group">
+            <label>Trade Category</label>
+            <div class="form-field" id="field-trade">[Waiting...]</div>
+          </div>
+          <div class="form-group">
+            <label>Emergency</label>
+            <div class="form-field" id="field-emergency">[Waiting...]</div>
+          </div>
+          <div class="form-group" id="group-workorder" style="display:none;">
+            <label>Work Order ID</label>
+            <div class="form-field" id="field-workorder"></div>
+          </div>
+          <div class="form-group" id="group-status" style="display:none;">
+            <label>Status</label>
+            <div class="form-field" id="field-status"></div>
+          </div>
+          <div class="form-group">
+            <label>Issue Summary</label>
+            <div class="form-field form-field-large" id="field-summary">[Waiting...]</div>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+            <span class="progress-text" id="progress-text">0% Complete</span>
+          </div>
+        </div>
+      `;
+
+      // Remove existing order marker
+      intakeSection.removeAttribute('data-existing-order');
+
+      // Update title
+      const title = document.querySelector('#intake-form h2');
+      if (title) {
+        title.textContent = 'Maintenance Intake Form';
+        title.style.color = '';
+      }
+
+      // Now populate with any data we have (customer name already known)
+      if (data.customer_name) {
+        const nameField = document.getElementById('field-name');
+        if (nameField) {
+          nameField.textContent = `✓ ${data.customer_name}`;
+          nameField.classList.add('filled');
+        }
+      }
+
+      if (data.intent) {
+        const intentField = document.getElementById('field-intent');
+        if (intentField) {
+          intentField.textContent = '✓ NEW ISSUE';
+          intentField.classList.add('filled');
+        }
+      }
+
+      updateProgress(data);
+    }
+
+    function updateProgress(data) {
+      // Core required fields for progress calculation
+      const fields = ['customer_name', 'property_address', 'intent', 'trade', 'is_emergency', 'summary'];
+      let filledCount = 0;
+
+      fields.forEach(field => {
+        if (field === 'is_emergency') {
+          // is_emergency can be false, which is valid
+          if (data[field] !== undefined && data[field] !== null) filledCount++;
+        } else {
+          if (data[field] !== undefined && data[field] !== null && data[field] !== '') {
+            filledCount++;
+          }
+        }
+      });
+
+      const percentage = Math.round((filledCount / fields.length) * 100);
+
+      // Try both regular and "both scenario" IDs
+      const progressFill = document.getElementById('progress-fill') || document.getElementById('new-progress-fill');
+      const progressText = document.getElementById('progress-text') || document.getElementById('new-progress-text');
+
+      if (progressFill && progressText) {
+        progressFill.style.width = `${percentage}%`;
+        progressText.textContent = `${percentage}% Complete`;
+        console.log(`[PROGRESS] Updated: ${percentage}% (${filledCount}/${fields.length} fields)`);
+      } else {
+        console.warn('[PROGRESS] Progress bar elements not found');
+      }
+    }
+
+    // Show handoff data as raw JSON after call ends
+    function showHandoffData(handoffData, timestamp) {
+      console.log('%c[HANDLER] showHandoffData called', 'color: lime', handoffData);
+
+      if (!handoffData) {
+        console.log('[HANDLER] No handoff data available');
+        return;
+      }
+
+      // Add split-view class to intake form
+      const intakeForm = document.getElementById('intake-form');
+      intakeForm.classList.add('split-view');
+
+      // Show the handoff section
+      const handoffSection = document.getElementById('handoff-section');
+      handoffSection.style.display = 'flex';
+
+      // Update timestamp
+      const timestampEl = document.getElementById('handoff-timestamp');
+      timestampEl.innerHTML = `📤 Handoff Data (From ConversationRelay)`;
+
+      // Display as raw JSON (matching exact ConversationRelay format)
+      const fieldsContainer = document.getElementById('handoff-fields');
+      fieldsContainer.innerHTML = `
+        <pre style="
+          background: #0d1117;
+          border: 1px solid #58a6ff;
+          border-radius: 4px;
+          padding: 0.75rem;
+          color: #58a6ff;
+          font-family: 'Courier New', monospace;
+          font-size: 0.75rem;
+          overflow-x: auto;
+          white-space: pre-wrap;
+          word-break: break-word;
+          line-height: 1.4;
+        ">${JSON.stringify(handoffData, null, 2)}</pre>
+      `;
+    }
+
+    // Show latency summary after call ends
+    function showLatencySummary(data) {
+      const latencyDiv = document.getElementById('latency');
+
+      // Build HTML with summary stats and bar chart
+      let html = `
+        <h2>Latency Metrics</h2>
+        <div class="summary-stats">
+          <div class="stat-row">
+            <span class="stat-label">Call SID:</span>
+            <span class="stat-value" style="font-size: 0.75rem;">${data.callSid || 'N/A'}</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Total Duration:</span>
+            <span class="stat-value">${formatDuration(data.totalDuration)}</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Total Interactions:</span>
+            <span class="stat-value">${data.totalInteractions}</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Avg LLM Latency:</span>
+            <span class="stat-value">${data.avgLLM}ms</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Avg TTS Latency:</span>
+            <span class="stat-value">${data.avgTTS}ms</span>
+          </div>
+          ${data.avgFirstToken ? `
+          <div class="stat-row" style="border-top: 1px solid #30363d; padding-top: 8px; margin-top: 8px;">
+            <span class="stat-label">⚡ First Token Latency:</span>
+            <span class="stat-value" style="color: #ffa657;">${data.avgFirstToken}ms</span>
+          </div>
+          ` : ''}
+          ${data.avgTPS > 0 ? `
+          <div class="stat-row">
+            <span class="stat-label">🚀 Avg Tokens/Second:</span>
+            <span class="stat-value" style="color: #3fb950;">${data.avgTPS} tok/s</span>
+          </div>
+          ` : ''}
+        </div>
+
+        <div class="chart-title">Latency per Interaction (STT handled by Twilio)</div>
+        <canvas id="latency-chart"></canvas>
+      `;
+
+      latencyDiv.innerHTML = html;
+
+      // Draw bar chart
+      drawLatencyChart(data.interactions);
+
+      // Show handoff data if available (after call ends)
+      if (data.handoffData) {
+        showHandoffData(data.handoffData, data.timestamp);
+      }
+    }
+
+    function drawLatencyChart(interactions) {
+      const canvas = document.getElementById('latency-chart');
+      if (!canvas) {
+        console.error('[CHART] Canvas not found');
+        return;
+      }
+
+      // Set actual size (CSS will scale it to fit container)
+      const displayWidth = canvas.parentElement.offsetWidth - 40;
+      const displayHeight = 250;
+
+      canvas.style.width = displayWidth + 'px';
+      canvas.style.height = displayHeight + 'px';
+
+      // Scale for high DPI displays (prevents blur)
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = displayWidth * dpr;
+      canvas.height = displayHeight * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, displayWidth, displayHeight);
+
+      if (!interactions || interactions.length === 0) {
+        console.warn('[CHART] No interactions to draw');
+        return;
+      }
+
+      console.log('[CHART] Drawing', interactions.length, 'interactions');
+
+      const padding = 40;
+      const chartWidth = displayWidth - padding * 2;
+      const chartHeight = displayHeight - 80;
+      const barWidth = Math.min(50, chartWidth / interactions.length / 2.5);
+      const maxLLM = Math.max(...interactions.map(i => i.llm));
+
+      interactions.forEach((interaction, idx) => {
+        const x = padding + idx * barWidth * 2.5;
+
+        // LLM bar (cyan)
+        const llmHeight = (interaction.llm / maxLLM) * chartHeight;
+        ctx.fillStyle = '#58a6ff';
+        ctx.fillRect(x, displayHeight - llmHeight - 40, barWidth, llmHeight);
+
+        // Label LLM value
+        ctx.fillStyle = '#58a6ff';
+        ctx.font = 'bold 12px sans-serif';
+        const llmText = `${interaction.llm}ms`;
+        const llmTextWidth = ctx.measureText(llmText).width;
+        ctx.fillText(llmText, x + (barWidth - llmTextWidth) / 2, displayHeight - llmHeight - 45);
+
+        // TTS bar (magenta) - minimum 15px for visibility
+        let ttsHeight = interaction.tts > 0 ? Math.max(15, (interaction.tts / maxLLM) * chartHeight) : 0;
+        ctx.fillStyle = '#bc8cff';
+        ctx.fillRect(x + barWidth + 5, displayHeight - ttsHeight - 40, barWidth, ttsHeight);
+
+        // Label TTS value
+        if (interaction.tts > 0) {
+          ctx.fillStyle = '#bc8cff';
+          ctx.font = 'bold 12px sans-serif';
+          const ttsText = `${interaction.tts}ms`;
+          const ttsTextWidth = ctx.measureText(ttsText).width;
+          ctx.fillText(ttsText, x + barWidth + 5 + (barWidth - ttsTextWidth) / 2, displayHeight - ttsHeight - 45);
+        }
+
+        // Interaction number at bottom
+        ctx.fillStyle = '#8b949e';
+        ctx.font = 'bold 11px sans-serif';
+        const numText = `#${idx + 1}`;
+        const numTextWidth = ctx.measureText(numText).width;
+        ctx.fillText(numText, x + barWidth - numTextWidth / 2, displayHeight - 20);
+      });
+
+      // Draw legend
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillStyle = '#58a6ff';
+      ctx.fillText('■ LLM', 15, 20);
+      ctx.fillStyle = '#bc8cff';
+      ctx.fillText('■ TTS', 80, 20);
+      ctx.fillStyle = '#8b949e';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('(STT handled by Twilio)', 140, 20);
+    }
+
+    function formatDuration(ms) {
+      const seconds = Math.floor(ms / 1000);
+      const minutes = Math.floor(seconds / 60);
+      const remainingSeconds = seconds % 60;
+      return `${minutes}m ${remainingSeconds}s`;
+    }
+
+    // Show Intelligence analysis results
+    function showIntelligenceAnalysis(data) {
+      console.log('Intelligence analysis received:', data);
+
+      const analysis = data.analysis;
+
+      // Update status
+      document.getElementById('intelligence-status').style.display = 'none';
+      document.getElementById('intelligence-results').style.display = 'block';
+
+      // Display AI Scorecard (if unified scoring available)
+      if (analysis.unified_scoring && analysis.unified_scoring.ai_scorecard) {
+        const scorecard = analysis.unified_scoring.ai_scorecard;
+        const scorecardHtml = `
+          <div class="scorecard-item">
+            <div class="scorecard-item-label">Overall Score</div>
+            <div class="scorecard-item-value">${scorecard.percentage_score}%</div>
+          </div>
+          <div class="scorecard-item">
+            <div class="scorecard-item-label">Greeting</div>
+            <div class="scorecard-item-value">${scorecard.greeting}</div>
+          </div>
+          <div class="scorecard-item">
+            <div class="scorecard-item-label">Intelligence</div>
+            <div class="scorecard-item-value">${scorecard.intelligence}</div>
+          </div>
+          <div class="scorecard-item">
+            <div class="scorecard-item-label">Interaction Quality</div>
+            <div class="scorecard-item-value">${scorecard.interaction_quality}</div>
+          </div>
+          <div class="scorecard-item">
+            <div class="scorecard-item-label">Outcome Success</div>
+            <div class="scorecard-item-value">${scorecard.outcome_success}</div>
+          </div>
+          <div class="scorecard-item">
+            <div class="scorecard-item-label">Data Integrity</div>
+            <div class="scorecard-item-value">${scorecard.data_integrity}</div>
+          </div>
+        `;
+        document.getElementById('ai-scorecard').innerHTML = scorecardHtml;
+      }
+
+      // Display Call Metadata (if unified scoring available)
+      if (analysis.unified_scoring && analysis.unified_scoring.call_metadata) {
+        const metadata = analysis.unified_scoring.call_metadata;
+        const metadataHtml = `
+          <div class="metadata-item">
+            <span class="metadata-key">Agent:</span>
+            <span class="metadata-value">${metadata.agent_name || 'N/A'} (${metadata.agent_type || 'N/A'})</span>
+          </div>
+          <div class="metadata-item">
+            <span class="metadata-key">Call Outcome:</span>
+            <span class="metadata-value">${metadata.call_outcome || 'N/A'}</span>
+          </div>
+          <div class="metadata-item">
+            <span class="metadata-key">Intent:</span>
+            <span class="metadata-value">${metadata.intent || 'N/A'}</span>
+          </div>
+          ${metadata.property_name ? `
+          <div class="metadata-item">
+            <span class="metadata-key">Property:</span>
+            <span class="metadata-value">${metadata.property_name}</span>
+          </div>` : ''}
+          <div class="metadata-item">
+            <span class="metadata-key">Loop Detected:</span>
+            <span class="metadata-value">${metadata.loop_detected ? 'Yes' : 'No'}</span>
+          </div>
+        `;
+        document.getElementById('call-metadata').innerHTML = metadataHtml;
+      }
+
+      // Display sentiment with emoji
+      const sentimentEmoji = getSentimentEmoji(analysis.sentiment_label);
+      document.getElementById('sentiment-display').innerHTML =
+        `${sentimentEmoji} ${analysis.sentiment_label || 'neutral'}`;
+
+      // Display conversation summary
+      if (analysis.conversation_summary) {
+        document.getElementById('summary-card').style.display = 'block';
+        document.getElementById('conversation-summary').textContent = analysis.conversation_summary;
+      }
+
+      // Display PII information (if unified scoring available)
+      if (analysis.unified_scoring && analysis.unified_scoring.pii_info) {
+        const pii = analysis.unified_scoring.pii_info;
+        const hasPII = pii.first_name || pii.last_name || pii.email || pii.phone;
+
+        if (hasPII) {
+          document.getElementById('pii-card').style.display = 'block';
+          const piiHtml = `
+            ${pii.first_name ? `<div class="metadata-item"><span class="metadata-key">First Name:</span><span class="metadata-value">${pii.first_name}</span></div>` : ''}
+            ${pii.last_name ? `<div class="metadata-item"><span class="metadata-key">Last Name:</span><span class="metadata-value">${pii.last_name}</span></div>` : ''}
+            ${pii.email ? `<div class="metadata-item"><span class="metadata-key">Email:</span><span class="metadata-value">${pii.email}</span></div>` : ''}
+            ${pii.phone ? `<div class="metadata-item"><span class="metadata-key">Phone:</span><span class="metadata-value">${pii.phone}</span></div>` : ''}
+            ${pii.leasing_details && pii.leasing_details.bed_bath ? `<div class="metadata-item"><span class="metadata-key">Bed/Bath:</span><span class="metadata-value">${pii.leasing_details.bed_bath}</span></div>` : ''}
+            ${pii.leasing_details && pii.leasing_details.move_in_date ? `<div class="metadata-item"><span class="metadata-key">Move-in Date:</span><span class="metadata-value">${pii.leasing_details.move_in_date}</span></div>` : ''}
+          `;
+          document.getElementById('pii-info').innerHTML = piiHtml;
+        }
+      }
+
+      // Display justification
+      if (analysis.unified_scoring && analysis.unified_scoring.justification) {
+        document.getElementById('justification-card').style.display = 'block';
+        document.getElementById('justification-text').textContent = analysis.unified_scoring.justification;
+      }
+
+      // Display raw JSON
+      document.getElementById('intelligence-json').textContent =
+        JSON.stringify(analysis, null, 2);
+    }
+
+    // Helper function for sentiment emoji
+    function getSentimentEmoji(label) {
+      const emojiMap = {
+        'positive': '😊',
+        'neutral': '😐',
+        'negative': '😟',
+        'very_positive': '🤩',
+        'very_negative': '😡'
+      };
+      return emojiMap[label] || '❓';
+    }
+  </script>
+</body>
+</html>
