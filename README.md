@@ -38,7 +38,7 @@ Caller → ConversationRelay → Node.js Backend → Flex Agent
 - Node.js 18+
 - Twilio Account (ConversationRelay + Flex)
 - OpenAI API Key
-- ElevenLabs API Key
+- ElevenLabs Voice ID
 - ngrok
 
 ### Installation
@@ -53,17 +53,23 @@ npm install
 2. Configure environment:
 ```env
 # Create .env file
+# Twilio
 TWILIO_ACCOUNT_SID=your_account_sid
 TWILIO_AUTH_TOKEN=your_auth_token
 TWILIO_PHONE_NUMBER=your_twilio_number
-TWILIO_WORKSPACE_SID=your_workspace_sid
+
+# Twilio Flex
+FLEX_WORKSPACE_SID=your_flex_workspace_sid
+FLEX_WORKFLOW_SID=your_flex_workflow_sid
 INTELLIGENCE_SERVICE_SID=your_intelligence_sid
 
+# OpenAI
 OPENAI_API_KEY=your_openai_key
 
-ELEVENLABS_API_KEY=your_elevenlabs_key
+# ElevenLabs (Voice ID only - API handled by Twilio)
 ELEVENLABS_VOICE_ID=your_voice_id
 
+# Server
 PORT=3000
 NGROK_SUBDOMAIN=your_subdomain
 ```
