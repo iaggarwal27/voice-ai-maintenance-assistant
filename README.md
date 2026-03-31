@@ -30,7 +30,7 @@ Caller → ConversationRelay → Node.js Backend → Flex Agent
 ```
 
 **Related Repository:**
-- **[Flex Plugin - Work Order Manager](https://github.com/YOUR_USERNAME/flex-plugin-work-order-manager)** - Agent desktop plugin displaying customer profiles and work order history
+- **[Flex Plugin - Work Order Manager](https://github.com/iaggarwal27/flex-plugin-work-order-manager)** - Agent desktop plugin displaying customer profiles and work order history
 
 ## 🚀 Quick Start
 
